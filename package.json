@@ -49,7 +49,8 @@
         "build:args:rewrite": "arguments-builder build --config arguments-builder.rewrite.config.ts",
         "build:args": "npm-run-all --serial build:release-args build:full-args",
         "dts": "arguments-builder dts -c arguments-builder.full.config.ts",
-        "update": "npm update --save"
+        "update": "npm update --save",
+        "postinstall": "node scripts/patch-wk3-tolerance.mjs"
     },
     "browserslist": [
         "iOS >= 18"

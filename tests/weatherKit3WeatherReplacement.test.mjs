@@ -96,15 +96,14 @@ test("a failed current-weather provider leaves that arena intact while hourly re
     assert.equal(WK3.Weather.getRootAsWeather(new ByteBuffer(output)).forecastHourly().hours(0).temperature(), 24.5);
 });
 
-test("a future current-weather field is kept opaque and never reaches the provider", async t => {
+test("a future current-weather field is tolerated and current-weather is still replaced", async t => {
     mockWeather(t);
-    const now = t.mock.method(ColorfulClouds.prototype, "CurrentWeather", async () => assert.fail("future product must not be rewritten"));
     const bytes = buildWeather({ futureCurrentField: true });
-    const output = (await response(bytes)).body,
-        shift = pointer(output, 9) - pointer(bytes, 9);
-    assert.equal(now.mock.callCount(), 0);
-    assert.equal(pointer(output, 1) - shift, pointer(bytes, 1));
-    assert.deepEqual(output.subarray(shift, shift + bytes.length), bytes);
+    const output = (await response(bytes)).body;
+    assert.ok(output instanceof Uint8Array);
+    const body = WK3.Codec.decode("Weather", WK3.Weather.getRootAsWeather(new ByteBuffer(output)));
+    assert.equal(body.currentWeather.temperature, 27.125);
+    assert.deepEqual(body.currentWeather.conditionCode, ["RAIN"]);
 });
 
 test("disabled or native-provider weather stays byte-identical", async t => {

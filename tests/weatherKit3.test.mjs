@@ -109,21 +109,31 @@ test("request and settings intersection prevents unsupported or disabled WK3 wor
     assert.deepEqual((await response()).body, fixture);
 });
 
-test("unknown AQ fields, nested fields, and enum values retain the original response", async t => {
-    t.mock.method(ColorfulClouds.prototype, "CurrentAirQuality", async () => assert.fail("Rejected AQ must not trigger injection"));
-    for (const target of ["airQuality", "metadata", "pollutant", "enum"]) {
+test("appended unknown AQ vtable fields are tolerated and AQ is still replaced", async t => {
+    mockProvider(t);
+    for (const target of ["airQuality", "metadata", "pollutant"]) {
         const bytes = fixture.slice(),
             bb = new ByteBuffer(bytes),
             aq = WK3.Weather.getRootAsWeather(bb).airQuality();
-        const table = target === "metadata" ? aq.metadata() : ["pollutant", "enum"].includes(target) ? aq.pollutants(0) : aq;
+        const table = target === "metadata" ? aq.metadata() : target === "pollutant" ? aq.pollutants(0) : aq;
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        if (target === "enum") view.setUint8(table.bb_pos + bb.__offset(table.bb_pos, 4), 231);
-        else {
-            const vtable = table.bb_pos - bb.readInt32(table.bb_pos);
-            view.setUint16(vtable, bb.readUint16(vtable) + 2, true);
-        }
-        assert.deepEqual((await response(bytes)).body, bytes, target);
+        const vtable = table.bb_pos - bb.readInt32(table.bb_pos);
+        view.setUint16(vtable, bb.readUint16(vtable) + 2, true);
+        const output = (await response(bytes)).body;
+        const replaced = WK3.Weather.getRootAsWeather(new ByteBuffer(output)).airQuality();
+        assert.equal(replaced.index(), 175, target);
+        assert.match(replaced.metadata().providerName(), /Replacement/, target);
     }
+});
+
+test("unknown AQ enum values retain the original response", async t => {
+    t.mock.method(ColorfulClouds.prototype, "CurrentAirQuality", async () => assert.fail("Rejected AQ must not trigger injection"));
+    const bytes = fixture.slice(),
+        bb = new ByteBuffer(bytes),
+        pollutant = WK3.Weather.getRootAsWeather(bb).airQuality().pollutants(0);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    view.setUint8(pollutant.bb_pos + bb.__offset(pollutant.bb_pos, 4), 231);
+    assert.deepEqual((await response(bytes)).body, bytes);
 });
 
 test("missing AQ can use the existing provider fill without touching other roots", async t => {
