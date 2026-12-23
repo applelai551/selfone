@@ -69,6 +69,27 @@ function notifyJsonDecodeFailure(reason) {
 }
 
 /**
+ * 阶段性诊断通知：用于确认脚本是否被调用以及走到哪一步（30 秒去重）。
+ * Stage diagnostic notification: confirms whether the script runs and how far it gets (30s dedup).
+ * @param {string} stage - 阶段名 / Stage name.
+ * @param {string} detail - 细节 / Detail.
+ */
+function notifyStage(stage, detail) {
+    try {
+        const key = `iRingo.WeatherKit.Stage.${stage}`;
+        const now = Date.now();
+        if (typeof $persistentStore !== "undefined" && typeof $persistentStore?.read === "function") {
+            const last = Number($persistentStore.read(key) ?? 0);
+            if (Number.isFinite(last) && now - last < 30 * 1000) return;
+            if (typeof $persistentStore?.write === "function") $persistentStore.write(String(now), key);
+        }
+        if (typeof $notification !== "undefined" && typeof $notification?.post === "function") $notification.post("WeatherKit", stage, detail);
+    } catch {
+        // 通知失败不影响主流程 / Notification failures must not break the main flow.
+    }
+}
+
+/**
  * 解压 gzip / deflate：优先用 Loon Build 988+ 的 $utils，缺失时回退到内置 pako。
  * Inflate gzip/deflate: prefer Loon Build 988+'s $utils, fall back to bundled pako.
  * @param {Uint8Array} bytes - 压缩字节 / Compressed bytes.
@@ -235,6 +256,7 @@ export async function Response($request, $response) {
                 try {
                     body = JSON.parse(rawText);
                 } catch {
+                    notifyStage("JSON 解析失败", rawText.slice(0, 60));
                     break;
                 }
             } else body = JSON.parse($response.body);
@@ -250,6 +272,7 @@ export async function Response($request, $response) {
                                 if (!body || typeof body !== "object" || Array.isArray(body)) break;
                                 const parameters = parseWeatherKitURL(url);
                                 const dataSets = parameters.dataSets.filter(dataSet => Settings.DataSets.includes(dataSet) && ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"].includes(dataSet));
+                                notifyStage("JSON 已解析", `dataSets=${dataSets.length}`);
                                 let changed = false;
                                 if (dataSets.length > 0) {
                                     // REST JSON 表示沿用标量形状，供应商按标量产出 / REST JSON uses scalar shapes, so providers produce scalars.
@@ -312,6 +335,7 @@ export async function Response($request, $response) {
                                     break;
                                 }
                                 // 仅在实际改写时重写并清理缓存验证头 / Rewrite and revalidate headers only when actually changed.
+                                notifyStage(changed ? "JSON 已注入" : "JSON 未改写", `dataSets=${dataSets.length}`);
                                 if (changed) {
                                     // 改写后移除旧正文长度、编码与缓存验证头；bodyBytes 旧载荷一并移除。
                                     // After rewriting, drop stale length/encoding/cache-validation headers and any old bodyBytes payload.
