@@ -30,6 +30,104 @@ function clearCacheHeaders($response) {
     $response.headers["Cache-Control"] = "no-store";
 }
 
+/**
+ * 手写 UTF-8 解码，避免依赖部分脚本运行时缺失的 TextDecoder。
+ * Hand-rolled UTF-8 decoding so the script does not depend on TextDecoder being present in every runtime.
+ * @param {Uint8Array} bytes - UTF-8 字节 / UTF-8 bytes.
+ * @returns {string} 解码后的字符串 / Decoded string.
+ */
+function decodeUTF8(bytes) {
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    try {
+        return decodeURIComponent(escape(binary));
+    } catch {
+        return binary;
+    }
+}
+
+/**
+ * 读取 WK3 JSON 正文：兼容 Loon 在 binary-body-mode 下以 Uint8Array 提供、且 Apple 会返回 gzip 压缩体的情况。
+ * Read a WK3 JSON body: supports Uint8Array delivered under binary-body-mode and Apple's gzip-compressed payloads.
+ * @param {any} $response - 响应对象 / Response object.
+ * @returns {string | undefined} JSON 文本 / JSON text.
+ */
+function readJsonText($response) {
+    const raw = $response?.bodyBytes ?? $response?.body;
+    if (typeof raw === "string") return raw;
+    if (!raw) return undefined;
+    let bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+    if (bytes.length === 0) return undefined;
+    // gzip 魔数 1f 8b：Loon Build 988+ 提供 $utils.ungzip / gzip magic 1f 8b: Loon Build 988+ exposes $utils.ungzip.
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        if (typeof $utils !== "undefined" && typeof $utils?.ungzip === "function") {
+            try {
+                bytes = new Uint8Array($utils.ungzip(bytes));
+            } catch (error) {
+                Console.warn("readJsonText", `ungzip failed: ${error?.message ?? error}`);
+                return undefined;
+            }
+        } else {
+            Console.warn("readJsonText", "gzip body but $utils.ungzip is unavailable (Loon Build 988+)");
+            return undefined;
+        }
+    }
+    return decodeUTF8(bytes);
+}
+
+// iOS 27.3 的 weatherd 用这张“国家→通知通道”地图判断能否发送天气通知；中国大陆默认缺失，需要补齐。
+// iOS 27.3 weatherd uses this country→channel map to gate weather notifications; mainland China is missing by default.
+const NOTIFICATION_COUNTRY_BBOX = {
+    cn: [73.5, 18.1, 134.8, 53.6],
+    mo: [113.52, 22.1, 113.6, 22.22],
+};
+
+/**
+ * 用 bbox 生成与 Apple 数据同形的多边形环 / Build a polygon ring in the same shape as Apple's data.
+ * @param {number[]} bbox - [minLon, minLat, maxLon, maxLat]
+ * @returns {number[][]} 多边形环 / Polygon ring.
+ */
+function bboxRing([minLon, minLat, maxLon, maxLat]) {
+    return [
+        [minLon, maxLat],
+        [minLon, minLat],
+        [maxLon, minLat],
+        [maxLon, maxLat],
+        [minLon, maxLat],
+    ];
+}
+
+/**
+ * 给通知通道 GeoJSON 补上缺失的国家/地区，通道值复用参考国家。
+ * Add missing countries/regions to the notification-channel GeoJSON, reusing the reference country's channel.
+ * @param {any} collection - GeoJSON FeatureCollection
+ * @param {{Inject?: string[], ReferenceCountry?: string}} config - 注入配置 / Injection config.
+ * @returns {boolean} 是否发生改动 / Whether the collection changed.
+ */
+function injectNotificationChannels(collection, config = {}) {
+    if (!collection || typeof collection !== "object" || !Array.isArray(collection.features)) return false;
+    const targets = Array.isArray(config?.Inject) && config.Inject.length > 0 ? config.Inject : ["cn"];
+    const reference = collection.features.find(feature => feature?.properties?.country === (config?.ReferenceCountry ?? "hk")) ?? collection.features.find(feature => feature?.properties?.channel);
+    const channel = reference?.properties?.channel;
+    if (!channel) return false;
+    let changed = false;
+    for (const country of targets) {
+        const code = String(country).toLowerCase();
+        if (collection.features.some(feature => feature?.properties?.country === code)) continue;
+        const bbox = NOTIFICATION_COUNTRY_BBOX[code] ?? [-180, -90, 180, 90];
+        collection.features.push({
+            type: "Feature",
+            id: code.toUpperCase(),
+            bbox,
+            properties: { country: code, channel },
+            geometry: { type: "Polygon", coordinates: [bboxRing(bbox)] },
+        });
+        changed = true;
+    }
+    return changed;
+}
+
 /***************** Processing *****************/
 export async function Response($request, $response) {
     // 解构URL
@@ -84,22 +182,22 @@ export async function Response($request, $response) {
             break;
         case "text/json":
         case "application/json": {
-            // v3 天气的 JSON 可能因 binary-body-mode 以 bodyBytes 到达；仅 200 且可解析时处理，否则原样透传。
-            // v3 weather JSON may arrive as bodyBytes under binary-body-mode; process only 200 and parseable bodies, else pass through.
-            const isWeatherKit3JSON = url.hostname === "weatherkit.apple.com" && url.pathname.startsWith("/api/v3/weather/");
-            let rawText;
+            // weatherkit 的 JSON 可能因 binary-body-mode 以 Uint8Array 到达，且 Apple 会返回 gzip；统一走 readJsonText。
+            // Weatherkit JSON may arrive as Uint8Array under binary-body-mode and is gzip-compressed by Apple; decode via readJsonText.
+            const isWeatherKitJSON = url.hostname === "weatherkit.apple.com";
             let skipDefaultWrite = false;
-            if (isWeatherKit3JSON) {
-                if ($response.status !== 200) break;
-                // JSON 最多 4 MiB；超限、非对象或解析失败均原样透传 / JSON is capped at 4 MiB; oversize, non-object or parse failures pass through untouched.
-                rawText = $response.bodyBytes ? new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array($response.bodyBytes)) : $response.body;
-                if ((typeof rawText === "string" ? rawText.length : 0) > 4 * 1024 * 1024) break;
+            if (isWeatherKitJSON) {
+                // 仅显式非 200 时跳过；部分运行时不提供 status / Skip only on an explicit non-200 status; some runtimes omit it.
+                if (typeof $response.status === "number" && $response.status !== 200) break;
+                const rawText = readJsonText($response);
+                if (typeof rawText !== "string" || rawText.length === 0) break;
+                // JSON 最多 4 MiB；超限或解析失败均原样透传 / JSON is capped at 4 MiB; oversize or parse failures pass through untouched.
+                if (rawText.length > 4 * 1024 * 1024) break;
                 try {
                     body = JSON.parse(rawText);
                 } catch {
                     break;
                 }
-                if (!body || typeof body !== "object" || Array.isArray(body)) break;
             } else body = JSON.parse($response.body);
             switch (url.hostname) {
                 case "weatherkit.apple.com":
@@ -108,6 +206,9 @@ export async function Response($request, $response) {
                         default:
                             if (url.pathname.startsWith("/api/v3/weather/")) {
                                 Console.info("🟪 WeatherKit.api.v3.weather (JSON)");
+                                // 非对象正文原样透传 / Pass through non-object bodies untouched.
+                                skipDefaultWrite = true;
+                                if (!body || typeof body !== "object" || Array.isArray(body)) break;
                                 const parameters = parseWeatherKitURL(url);
                                 const dataSets = parameters.dataSets.filter(dataSet => Settings.DataSets.includes(dataSet) && ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastNextHour", "weatherAlerts"].includes(dataSet));
                                 let changed = false;
@@ -183,6 +284,16 @@ export async function Response($request, $response) {
                             } else if (url.pathname.startsWith("/api/v1/availability/")) {
                                 Console.debug(`body: ${JSON.stringify(body)}`);
                                 body = mergeWeatherKitAvailability(body, Configs?.Availability?.v2);
+                            } else if (url.pathname.startsWith("/api/v1/severeWeatherNotificationChannels/")) {
+                                // iOS 27.3：weatherd 用“国家→通道”地图判断能否发送天气通知，中国大陆默认缺失时补齐。
+                                // iOS 27.3: weatherd gates weather notifications with the country→channel map; inject missing regions.
+                                if (injectNotificationChannels(body, Configs?.NotificationChannels)) {
+                                    Console.info("🟪 WeatherKit.api.v1.severeWeatherNotificationChannels (JSON)", `injected: ${(Configs?.NotificationChannels?.Inject ?? ["cn"]).join(",")}`);
+                                    skipDefaultWrite = true;
+                                    clearCacheHeaders($response);
+                                    $response.bodyBytes = undefined;
+                                    $response.body = JSON.stringify(body);
+                                }
                             }
                             break;
                     }

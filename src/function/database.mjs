@@ -18,6 +18,12 @@ export default {
                 v1: ["currentWeather", "dailyForecast", "hourlyForecast", "minuteForecast", "weatherAlerts"],
                 v2: ["airQuality", "currentWeather", "forecastDaily", "forecastHourly", "forecastPeriodic", "historicalComparisons", "weatherChanges", "forecastNextHour", "weatherAlerts", "weatherAlertNotifications", "news"],
             },
+            // iOS 27.3：weatherd 的国家→通知通道地图默认缺少中国大陆，补齐时复用参考国家的通道值。
+            // iOS 27.3: weatherd's country→notification-channel map omits mainland China; inject it reusing the reference country's channel.
+            NotificationChannels: {
+                Inject: ["cn"],
+                ReferenceCountry: "hk",
+            },
             DataSets: {
                 airQuality: "airQuality",
                 currentWeather: "currentWeather",
