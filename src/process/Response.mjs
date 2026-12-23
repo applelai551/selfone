@@ -1,5 +1,6 @@
 import { Console, Storage } from "@nsnanocat/util";
 import * as flatbuffers from "flatbuffers";
+import { inflate as pakoInflate, ungzip as pakoUngzip } from "pako";
 import AirQuality from "../class/AirQuality.mjs";
 import ColorfulClouds from "../class/ColorfulClouds.mjs";
 import ForecastNextHour from "../class/ForecastNextHour.mjs";
@@ -48,8 +49,52 @@ function decodeUTF8(bytes) {
 }
 
 /**
- * 读取 WK3 JSON 正文：兼容 Loon 在 binary-body-mode 下以 Uint8Array 提供、且 Apple 会返回 gzip 压缩体的情况。
- * Read a WK3 JSON body: supports Uint8Array delivered under binary-body-mode and Apple's gzip-compressed payloads.
+ * 解压失败时提醒一次（10 分钟内去重），避免逐城市刷屏。
+ * Notify once on decompression failure (deduplicated for 10 minutes) to avoid per-city spam.
+ * @param {string} reason - 失败原因 / Failure reason.
+ */
+function notifyJsonDecodeFailure(reason) {
+    try {
+        const key = "iRingo.WeatherKit.JSONDecodeWarn";
+        const now = Date.now();
+        if (typeof $persistentStore !== "undefined" && typeof $persistentStore?.read === "function") {
+            const last = Number($persistentStore.read(key) ?? 0);
+            if (Number.isFinite(last) && now - last < 10 * 60 * 1000) return;
+            if (typeof $persistentStore?.write === "function") $persistentStore.write(String(now), key);
+        }
+        if (typeof $notification !== "undefined" && typeof $notification?.post === "function") $notification.post("WeatherKit", "JSON 解压失败", reason);
+    } catch {
+        // 通知失败不影响主流程 / Notification failures must not break the main flow.
+    }
+}
+
+/**
+ * 解压 gzip / deflate：优先用 Loon Build 988+ 的 $utils，缺失时回退到内置 pako。
+ * Inflate gzip/deflate: prefer Loon Build 988+'s $utils, fall back to bundled pako.
+ * @param {Uint8Array} bytes - 压缩字节 / Compressed bytes.
+ * @param {"gzip" | "deflate"} kind - 压缩类型 / Compression kind.
+ * @returns {Uint8Array | undefined} 解压结果 / Inflated bytes.
+ */
+function inflateBytes(bytes, kind) {
+    if (kind === "gzip" && typeof $utils !== "undefined" && typeof $utils?.ungzip === "function") {
+        try {
+            return new Uint8Array($utils.ungzip(bytes));
+        } catch (error) {
+            Console.warn("readJsonText", `$utils.ungzip failed: ${error?.message ?? error}`);
+        }
+    }
+    try {
+        return kind === "gzip" ? pakoUngzip(bytes) : pakoInflate(bytes);
+    } catch (error) {
+        Console.warn("readJsonText", `pako ${kind} failed: ${error?.message ?? error}`);
+    }
+    notifyJsonDecodeFailure(kind === "gzip" ? "gzip 解压失败（$utils/pako 均失败）" : "deflate 解压失败");
+    return undefined;
+}
+
+/**
+ * 读取 WK3 JSON 正文：兼容 Loon 在 binary-body-mode 下以 Uint8Array 提供、且 Apple 会返回 gzip/deflate 压缩体的情况。
+ * Read a WK3 JSON body: supports Uint8Array delivered under binary-body-mode and Apple's gzip/deflate payloads.
  * @param {any} $response - 响应对象 / Response object.
  * @returns {string | undefined} JSON 文本 / JSON text.
  */
@@ -59,19 +104,13 @@ function readJsonText($response) {
     if (!raw) return undefined;
     let bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
     if (bytes.length === 0) return undefined;
-    // gzip 魔数 1f 8b：Loon Build 988+ 提供 $utils.ungzip / gzip magic 1f 8b: Loon Build 988+ exposes $utils.ungzip.
+    // gzip 魔数 1f 8b / deflate 魔数 78 / gzip magic 1f 8b / deflate magic 78.
     if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-        if (typeof $utils !== "undefined" && typeof $utils?.ungzip === "function") {
-            try {
-                bytes = new Uint8Array($utils.ungzip(bytes));
-            } catch (error) {
-                Console.warn("readJsonText", `ungzip failed: ${error?.message ?? error}`);
-                return undefined;
-            }
-        } else {
-            Console.warn("readJsonText", "gzip body but $utils.ungzip is unavailable (Loon Build 988+)");
-            return undefined;
-        }
+        bytes = inflateBytes(bytes, "gzip");
+        if (!bytes) return undefined;
+    } else if (bytes[0] === 0x78) {
+        bytes = inflateBytes(bytes, "deflate");
+        if (!bytes) return undefined;
     }
     return decodeUTF8(bytes);
 }
