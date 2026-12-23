@@ -314,7 +314,7 @@ export async function Response($request, $response) {
                                                     await replaceWeather("forecastHourly", product => InjectForecastHourly(product, Settings, enviroments));
                                                     break;
                                                 case "forecastNextHour":
-                                                    await replaceWeather("forecastNextHour", product => InjectForecastNextHour(product, Settings, enviroments));
+                                                    await replaceWeather("forecastNextHour", product => InjectForecastNextHour(product, Settings, enviroments, { synthesizeWhenMissing: true }));
                                                     break;
                                                 case "weatherAlerts":
                                                     await replaceWeather("weatherAlerts", product => InjectWeatherAlerts(product, Settings, enviroments));
@@ -716,13 +716,51 @@ async function InjectForecastHourly(forecastHourly, Settings, enviroments) {
 }
 
 /**
+ * 构造“未来一小时无降水”的空骨架，用于供应商无数据时仍保留 forecastNextHour 字段。
+ * Build an empty "no precipitation in the next hour" product so forecastNextHour still exists when providers return nothing.
+ * @param {any} enviroments - 环境变量 / Environment variables.
+ * @returns {any} 空的下一小时预报对象 / Empty next-hour forecast object.
+ */
+function buildEmptyForecastNextHour(enviroments) {
+    const timeStamp = (Date.now() / 1000) | 0;
+    const minuteStart = Math.floor(timeStamp / 60) * 60;
+    const providerName = "彩云天气";
+    return {
+        metadata: {
+            attributionUrl: "https://www.caiyunapp.com/",
+            expireTime: timeStamp + 3600,
+            language: "zh-CN",
+            latitude: enviroments?.latitude,
+            longitude: enviroments?.longitude,
+            providerLogo: providerNameToLogo(providerName),
+            providerName,
+            readTime: timeStamp,
+            reportedTime: timeStamp,
+            temporarilyUnavailable: false,
+            sourceType: "MODELED",
+        },
+        condition: [],
+        forecastEnd: 0,
+        forecastStart: minuteStart,
+        minutes: Array.from({ length: 60 }, (_, index) => ({
+            perceivedPrecipitationIntensity: 0,
+            precipitationChance: 0,
+            precipitationIntensity: 0,
+            startTime: minuteStart + 60 * index,
+        })),
+        summary: [],
+    };
+}
+
+/**
  * 注入下一小时天气预报数据
  * @param {any} forecastNextHour - 下一小时预报数据对象
  * @param {import('./types').Settings} Settings - 设置对象
  * @param {any} enviroments - 环境变量
+ * @param {{synthesizeWhenMissing?: boolean}} [options] - 供应商无数据时是否构造“无降水”骨架 / Whether to synthesize an empty product when the provider has no data.
  * @returns {Promise<any>} 注入后的下一小时预报数据
  */
-async function InjectForecastNextHour(forecastNextHour, Settings, enviroments) {
+async function InjectForecastNextHour(forecastNextHour, Settings, enviroments, options = {}) {
     Console.info("☑️ InjectForecastNextHour");
 
     if (forecastNextHour) {
@@ -744,6 +782,9 @@ async function InjectForecastNextHour(forecastNextHour, Settings, enviroments) {
             break;
         }
     }
+    // 供应商无数据（无降水或接口失败）时按需构造空骨架，保证 forecastNextHour 字段存在，避免能力位缺失。
+    // When the provider has no data, optionally synthesize an empty product so forecastNextHour exists and the capability is not dropped.
+    if (!newForecastNextHour?.metadata && options.synthesizeWhenMissing) newForecastNextHour = buildEmptyForecastNextHour(enviroments);
     if (newForecastNextHour?.metadata) {
         newForecastNextHour.metadata = { ...forecastNextHour?.metadata, ...newForecastNextHour.metadata };
         forecastNextHour = { ...forecastNextHour, ...newForecastNextHour };
