@@ -530,6 +530,9 @@ var CM_RULES = {
   "DN/init/startInit": function (b) {
     if (!b || typeof b !== "object") return false;
     var c = false;
+    // 新版 startInit 在 rspBody 顶层还平铺了一份开屏广告字段（marketId/areaId/format/sdkAdWaitTime 等），
+    // 与 startImgInfo 内的值一一对应，App 可能直接读顶层字段渲染开屏，需一并清空
+    var hadSplash = !!(b.startImgInfo || b.startImgurl || b.startImgUrl || b.marketId || b.actionUrl);
     ["startImgInfo", "startImgurl", "startImgUrl", "actionUrl", "splashInfo", "splashAd", "openScreenAd", "startAdInfo"].forEach(function (k) {
       if (k in b && b[k] !== null && b[k] !== "" && (!Array.isArray(b[k]) || b[k].length)) {
         delete b[k];
@@ -542,6 +545,12 @@ var CM_RULES = {
         c = true;
       }
     });
+    if (hadSplash) {
+      ["marketId", "videoMarketId", "videoUrl", "areaId", "format", "jumpText", "markTittle"].forEach(function (k) {
+        if (k in b && b[k] !== null && b[k] !== "") { b[k] = ""; c = true; }
+      });
+      if (b.sdkAdWaitTime) { b.sdkAdWaitTime = 0; c = true; }
+    }
     for (var key in b) {
       if (!Object.prototype.hasOwnProperty.call(b, key)) continue;
       if (/(startimg|splash|openscreen|startad)/i.test(key) && b[key]) {
