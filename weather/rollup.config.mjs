@@ -1,8 +1,11 @@
-import path from "node:path";
+import { fileURLToPath } from "node:url";
 import alias from "@rollup/plugin-alias";
 import { nodeResolve } from "@rollup/plugin-node-resolve";
 import terser from "@rollup/plugin-terser";
 import pkg from "./package.json" with { type: "json" };
+
+// 依赖可能安装在仓库根 node_modules（workspace hoist），按 Node 解析结果定位打过补丁的 dist 入口
+const weatherkitEntry = fileURLToPath(import.meta.resolve("@nsringo/weatherkit"));
 
 export default [
     {
@@ -17,7 +20,7 @@ export default [
                 entries: [
                     {
                         find: "@nsringo/weatherkit",
-                        replacement: path.resolve(import.meta.dirname, "node_modules/@nsringo/weatherkit/dist/index.js"),
+                        replacement: weatherkitEntry,
                     },
                 ],
             }),
@@ -37,7 +40,7 @@ export default [
                 entries: [
                     {
                         find: "@nsringo/weatherkit",
-                        replacement: path.resolve(import.meta.dirname, "node_modules/@nsringo/weatherkit/dist/index.js"),
+                        replacement: weatherkitEntry,
                     },
                 ],
             }),

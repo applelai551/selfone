@@ -1,5 +1,5 @@
 import { Console } from "@nsnanocat/util";
-import { WK2 } from "@nsringo/weatherkit";
+import { WK2, WK3 } from "@nsringo/weatherkit";
 
 export default class ForecastNextHour {
     Name = "ForecastNextHour";
@@ -275,7 +275,7 @@ export default class ForecastNextHour {
         return Summaries;
     }
 
-    static Condition(summaries = [], minutes = []) {
+    static Condition(summaries = [], minutes = [], version = "v2") {
         Console.info("☑️ Condition");
         const Conditions = [];
         if (!summaries.length) {
@@ -370,9 +370,17 @@ export default class ForecastNextHour {
                 });
             }
         }
-        // pinned WK2 schema 不认识的值会被 FlatBuffer 当成 0（CLEAR），因此整条条件必须跳过。
-        const safeConditions = Conditions.filter(condition => {
-            const supported = [condition.beginCondition, condition.endCondition].every(value => typeof WK2.ConditionType[value] === "number");
+        // v3 schema 包含 FLURRIES / POSSIBLE_FLURRIES；pinned WK2 schema 没有这两个值（只有 SNOW / HEAVY_SNOW），
+        // 不认识的值会被 FlatBuffer 当成 0（CLEAR），因此 v2 下先降级为 SNOW，其余不支持的值整条跳过。
+        const ConditionType = version === "v3" ? WK3.ConditionType : WK2.ConditionType;
+        const legacyFallback = version === "v3" ? {} : { FLURRIES: "SNOW", POSSIBLE_FLURRIES: "SNOW" };
+        const normalizeCondition = value => (typeof ConditionType[value] === "number" ? value : (legacyFallback[value] ?? value));
+        const safeConditions = Conditions.map(condition => ({
+            ...condition,
+            beginCondition: normalizeCondition(condition.beginCondition),
+            endCondition: normalizeCondition(condition.endCondition),
+        })).filter(condition => {
+            const supported = [condition.beginCondition, condition.endCondition].every(value => typeof ConditionType[value] === "number");
             if (!supported) Console.warn("Condition", `Unsupported ConditionType: ${condition.beginCondition}/${condition.endCondition}`);
             return supported;
         });

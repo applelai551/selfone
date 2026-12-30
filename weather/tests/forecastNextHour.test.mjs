@@ -277,6 +277,46 @@ test("whole-hour continuous rain keeps CONSTANT with a window-end boundary and t
     assert.equal(conditions[0].endCondition, "DRIZZLE");
 });
 
+test("v3 keeps weak-snow POSSIBLE_FLURRIES condition instead of dropping it", () => {
+    const minutes = Array.from({ length: 60 }, (_, index) => ({
+        precipitationChance: 99,
+        precipitationIntensity: 0.2165,
+        startTime: BASE_TIME + index * 60,
+    }));
+
+    const normalized = ForecastNextHour.Minute(minutes, "暮雪重裘醉，寒山匹马行");
+    const summaries = ForecastNextHour.Summary(normalized, "v3");
+    const conditions = ForecastNextHour.Condition(summaries, normalized, "v3");
+
+    assert.equal(normalized[0].condition, "POSSIBLE_FLURRIES");
+    assert.equal(conditions.length, 1);
+    assert.equal(conditions[0].forecastToken, "CONSTANT");
+    assert.equal(conditions[0].beginCondition, "POSSIBLE_FLURRIES");
+    assert.equal(conditions[0].endCondition, "POSSIBLE_FLURRIES");
+});
+
+test("v2 downgrades snow FLURRIES and POSSIBLE_FLURRIES to SNOW instead of dropping them", () => {
+    for (const [intensity, expected] of [
+        [0.2165, "POSSIBLE_FLURRIES"],
+        [1, "FLURRIES"],
+    ]) {
+        const minutes = Array.from({ length: 60 }, (_, index) => ({
+            precipitationChance: 99,
+            precipitationIntensity: intensity,
+            startTime: BASE_TIME + index * 60,
+        }));
+
+        const normalized = ForecastNextHour.Minute(minutes, "小雪");
+        const summaries = ForecastNextHour.Summary(normalized, "v2");
+        const conditions = ForecastNextHour.Condition(summaries, normalized, "v2");
+
+        assert.equal(normalized[0].condition, expected, `intensity=${intensity}`);
+        assert.equal(conditions.length, 1);
+        assert.equal(conditions[0].beginCondition, "SNOW");
+        assert.equal(conditions[0].endCondition, "SNOW");
+    }
+});
+
 test("multi-segment windows keep the open-ended zero endTime on the last summary", () => {
     const minutes = Array.from({ length: 60 }, (_, index) => ({
         precipitationChance: 100,

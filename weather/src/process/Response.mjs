@@ -136,58 +136,6 @@ function readJsonText($response) {
     return decodeUTF8(bytes);
 }
 
-// iOS 27.3 的 weatherd 用这张“国家→通知通道”地图判断能否发送天气通知；中国大陆默认缺失，需要补齐。
-// iOS 27.3 weatherd uses this country→channel map to gate weather notifications; mainland China is missing by default.
-const NOTIFICATION_COUNTRY_BBOX = {
-    cn: [73.5, 18.1, 134.8, 53.6],
-    mo: [113.52, 22.1, 113.6, 22.22],
-};
-
-/**
- * 用 bbox 生成与 Apple 数据同形的多边形环 / Build a polygon ring in the same shape as Apple's data.
- * @param {number[]} bbox - [minLon, minLat, maxLon, maxLat]
- * @returns {number[][]} 多边形环 / Polygon ring.
- */
-function bboxRing([minLon, minLat, maxLon, maxLat]) {
-    return [
-        [minLon, maxLat],
-        [minLon, minLat],
-        [maxLon, minLat],
-        [maxLon, maxLat],
-        [minLon, maxLat],
-    ];
-}
-
-/**
- * 给通知通道 GeoJSON 补上缺失的国家/地区，通道值复用参考国家。
- * Add missing countries/regions to the notification-channel GeoJSON, reusing the reference country's channel.
- * @param {any} collection - GeoJSON FeatureCollection
- * @param {{Inject?: string[], ReferenceCountry?: string}} config - 注入配置 / Injection config.
- * @returns {boolean} 是否发生改动 / Whether the collection changed.
- */
-function injectNotificationChannels(collection, config = {}) {
-    if (!collection || typeof collection !== "object" || !Array.isArray(collection.features)) return false;
-    const targets = Array.isArray(config?.Inject) && config.Inject.length > 0 ? config.Inject : ["cn"];
-    const reference = collection.features.find(feature => feature?.properties?.country === (config?.ReferenceCountry ?? "hk")) ?? collection.features.find(feature => feature?.properties?.channel);
-    const channel = reference?.properties?.channel;
-    if (!channel) return false;
-    let changed = false;
-    for (const country of targets) {
-        const code = String(country).toLowerCase();
-        if (collection.features.some(feature => feature?.properties?.country === code)) continue;
-        const bbox = NOTIFICATION_COUNTRY_BBOX[code] ?? [-180, -90, 180, 90];
-        collection.features.push({
-            type: "Feature",
-            id: code.toUpperCase(),
-            bbox,
-            properties: { country: code, channel },
-            geometry: { type: "Polygon", coordinates: [bboxRing(bbox)] },
-        });
-        changed = true;
-    }
-    return changed;
-}
-
 /***************** Processing *****************/
 export async function Response($request, $response) {
     // 解构URL
@@ -242,11 +190,11 @@ export async function Response($request, $response) {
             break;
         case "text/json":
         case "application/json": {
-            // weatherkit 的 JSON 可能因 binary-body-mode 以 Uint8Array 到达，且 Apple 会返回 gzip；统一走 readJsonText。
-            // Weatherkit JSON may arrive as Uint8Array under binary-body-mode and is gzip-compressed by Apple; decode via readJsonText.
-            const isWeatherKitJSON = url.hostname === "weatherkit.apple.com";
+            // v3 天气的 JSON 可能因 binary-body-mode 以 Uint8Array 到达，且 Apple 会返回 gzip；统一走 readJsonText。
+            // v3 weather JSON may arrive as bodyBytes under binary-body-mode and is gzip-compressed by Apple; decode via readJsonText.
+            const isWeatherKit3JSON = url.hostname === "weatherkit.apple.com" && url.pathname.startsWith("/api/v3/weather/");
             let skipDefaultWrite = false;
-            if (isWeatherKitJSON) {
+            if (isWeatherKit3JSON) {
                 // 仅显式非 200 时跳过；部分运行时不提供 status / Skip only on an explicit non-200 status; some runtimes omit it.
                 if (typeof $response.status === "number" && $response.status !== 200) break;
                 const rawText = readJsonText($response);
@@ -347,16 +295,6 @@ export async function Response($request, $response) {
                             } else if (url.pathname.startsWith("/api/v1/availability/")) {
                                 Console.debug(`body: ${JSON.stringify(body)}`);
                                 body = mergeWeatherKitAvailability(body, Configs?.Availability?.v2);
-                            } else if (url.pathname.startsWith("/api/v1/severeWeatherNotificationChannels/")) {
-                                // iOS 27.3：weatherd 用“国家→通道”地图判断能否发送天气通知，中国大陆默认缺失时补齐。
-                                // iOS 27.3: weatherd gates weather notifications with the country→channel map; inject missing regions.
-                                if (injectNotificationChannels(body, Configs?.NotificationChannels)) {
-                                    Console.info("🟪 WeatherKit.api.v1.severeWeatherNotificationChannels (JSON)", `injected: ${(Configs?.NotificationChannels?.Inject ?? ["cn"]).join(",")}`);
-                                    skipDefaultWrite = true;
-                                    clearCacheHeaders($response);
-                                    $response.bodyBytes = undefined;
-                                    $response.body = JSON.stringify(body);
-                                }
                             }
                             break;
                     }

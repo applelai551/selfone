@@ -322,6 +322,20 @@ test("WK3 injects a physically missing nextHour product into slot 5", async t =>
     assert.equal(weather.airQuality().index(), 175);
 });
 
+test("WK3 encodes POSSIBLE_FLURRIES condition for weak snow", async t => {
+    t.mock.method(ColorfulClouds.prototype, "CurrentAirQuality", async () => structuredClone(replacement));
+    t.mock.method(ColorfulClouds.prototype, "YesterdayAirQuality", async () => ({ ...structuredClone(replacement), index: 25, categoryIndex: 1 }));
+    t.mock.method(ColorfulClouds.prototype, "Minutely", async () => ({
+        ...structuredClone(nextHourReplacement),
+        condition: [{ startTime: 2000000000, endTime: 2000000180, forecastToken: "CONSTANT", beginCondition: "POSSIBLE_FLURRIES", endCondition: "POSSIBLE_FLURRIES", parameters: [] }],
+    }));
+    const output = (await response(buildWK3([[0, buildWK3AirQuality]]))).body;
+    const nextHour = WK3.Weather.getRootAsWeather(new ByteBuffer(output)).forecastNextHour();
+    assert.ok(nextHour);
+    assert.equal(nextHour.condition(0).beginCondition(), 13); // WK3 POSSIBLE_FLURRIES
+    assert.equal(nextHour.condition(0).endCondition(), 13);
+});
+
 test("WK3 keeps an existing Apple nextHour product and never calls the provider, same as WK2", async t => {
     globalThis.$argument.DataSets = ["forecastNextHour"];
     t.mock.method(ColorfulClouds.prototype, "Minutely", async () => assert.fail("existing nextHour must short-circuit before any provider call"));
