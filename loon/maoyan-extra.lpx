@@ -5,7 +5,7 @@
 #!tag = 猫眼,去广告
 #!system = iOS
 #!date = 2026-12-31
-#!version = 1.0.0
+#!version = 1.0.1
 
 [Argument]
 homeExtraFloors = switch,true,tag=隐藏首页必看演出/景点门票楼层,desc=移除首页 channel/type 的「必看演出(floor 10)」「景点门票(floor 9)」楼层（上游默认保留）
@@ -18,9 +18,9 @@ showCalendarPromo = switch,true,tag=隐藏演出页早鸟/特惠,desc=隐藏 cal
 oceanMovieConfig = switch,true,tag=移除 Ocean 广告索引中的猫眼配置,desc=从 s3plus.meituan.net/ocean-blk-index 索引中删除 movie 项，阻断 Ocean 广告配置下发
 
 [Script]
-http-response ^https?:\/\/api\.maoyan\.com\/(sns\/common\/feed\/channel\/type|operation\/v[23]\/queryAd|mmdb\/movie\/v1\/list\/wish\/order\/coming|operation\/reservation\/list)\.json requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/applelai551/selfone/main/maoyan/maoyan-extra.js, tag=猫眼补充·首页净化, argument=[{homeExtraFloors},{homeTopPromo},{homeWishPromo},{homeReservationAd}]
-http-response ^https?:\/\/yanchu\.maoyan\.com\/(myshow\/ajax\/ad\/detail|my\/ianvs\/dailyCouponGroup\/floor|my\/ianvs\/calendarFloor\/(earlyBird|specialOffer)) requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/applelai551/selfone/main/maoyan/maoyan-extra.js, tag=猫眼补充·演出页净化, argument=[{showGoldenAds},{showCouponFloor},{showCalendarPromo}]
-http-response ^https?:\/\/s3plus\.meituan\.net\/ocean-blk-index\/index\/blk_conf_71\.json requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/applelai551/selfone/main/maoyan/maoyan-extra.js, tag=猫眼补充·Ocean广告索引, argument=[{oceanMovieConfig}]
+http-response ^https?:\/\/api\.maoyan\.com\/(sns\/common\/feed\/channel\/type|operation\/v[23]\/queryAd|mmdb\/movie\/v1\/list\/wish\/order\/coming|operation\/reservation\/list)\.json requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/applelai551/selfone/main/maoyan/maoyan-extra.js?v=1.0.1, tag=猫眼补充·首页净化, argument=[{homeExtraFloors},{homeTopPromo},{homeWishPromo},{homeReservationAd}]
+http-response ^https?:\/\/yanchu\.maoyan\.com\/(myshow\/ajax\/ad\/detail|my\/ianvs\/dailyCouponGroup\/floor|my\/ianvs\/calendarFloor\/(earlyBird|specialOffer)) requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/applelai551/selfone/main/maoyan/maoyan-extra.js?v=1.0.1, tag=猫眼补充·演出页净化, argument=[{showGoldenAds},{showCouponFloor},{showCalendarPromo}]
+http-response ^https?:\/\/s3plus\.meituan\.net\/ocean-blk-index\/index\/blk_conf_71\.json requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/applelai551/selfone/main/maoyan/maoyan-extra.js?v=1.0.1, tag=猫眼补充·Ocean广告索引, argument=[{oceanMovieConfig}]
 
 [MITM]
 hostname = api.maoyan.com, yanchu.maoyan.com, s3plus.meituan.net
