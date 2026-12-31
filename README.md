@@ -10,7 +10,7 @@
 | 中国移动 · 净化与签到 | `1.3.4+loon.3` | [cmcc.lpx](https://raw.githubusercontent.com/applelai551/selfone/main/loon/cmcc.lpx) | ① 由原版 Surge 模块移植为 Loon 版（规则、脚本、参数与 App 内设置页对齐）；② 规避可莉/墨鱼等第三方插件对 `startInit` 的 request reject（改写为显式 `:443`），并清空 `startInit` 顶层广告字段；③ 保留去广告净化、首页/底部入口开关、App 内「净化设置」；|
 | 🎬 猫眼去广告（selfone 合并版） | `2.0.1` | [maoyan.lpx](https://raw.githubusercontent.com/applelai551/selfone/main/loon/maoyan.lpx) | 合并上游 xingjiu29/Maoyan 与 selfone 补充净化，单个插件自维护：① 保留上游全部规则/重写/脚本（首页/演出页/搜索页/我的页/电影详情页净化、Tunnel 降级、Shark 配置降级、广告配置净化）；② 首页默认隐藏「必看演出/密室玩乐」「景点门票」「爆款周边」「透屏广告」楼层，金刚位过滤「省钱月卡/爆款周边」，清空待映列表 `recommendAds` 推广位与预约卡/播报站；③ 演出页清空 `goldenAds` 金刚位广告、「天天神券」楼层、「早鸟/特惠」促销楼层；④ 移除 Ocean 广告索引中的 `movie` 配置；⑤ 针对猫眼 9.85.0 验证通过 |
 | 👟 得物去广告（selfone 移植版） | `1.0.0` | [poizon.lpx](https://raw.githubusercontent.com/applelai551/selfone/main/loon/poizon.lpx) | 移植上游 xingjiu29/Poizon 全部规则/重写/脚本（我的页/探索页/得物页/购买页/搜索/订单页净化），并新增「我的」页保留开关：① `keepWallet` 保留「钱包」；② `keepSell` 保留「出售」（卖家入口）；③ `keepCoupon` 保留「省钱神券」。三项默认打开即保留，关闭后按原版移除 |
-| 🛒 淘宝去广告（selfone 移植版） | `1.0.0` | [taobao.lpx](https://raw.githubusercontent.com/applelai551/selfone/main/loon/taobao.lpx) | 移植上游 xingjiu29/Taobao 的 Argument/Rewrite/Script/MITM 全部内容（首页/我的/搜索/商详/下单/闪购/菜鸟/订单等净化与全部开关）；**按要求移除上游 `[Rule]` 段**（QUIC/TCP 443 拒绝、IP 段拦截、tanx.com 等域名 REJECT），避免拦截过狠；脚本改由 selfone 仓库托管（`taobao/taobao.js`） |
+| 🛒 淘宝去广告（selfone 移植版） | `1.0.1` | [taobao.lpx](https://raw.githubusercontent.com/applelai551/selfone/main/loon/taobao.lpx) | 移植上游 xingjiu29/Taobao 的 Argument/Rewrite/Script/MITM 全部内容（首页/我的/搜索/商详/下单/闪购/菜鸟/订单等净化与全部开关）；**`[Rule]` 仅移除上游 2 条基于阿里 IP 段的 UDP/TCP 443 拦截**（该两条会误杀闲鱼图片上传），保留域名级 QUIC/TCP 443 降级与广告域名 REJECT（完全去掉会导致淘宝走 QUIC 绕过 MITM、去广告全部失效）；脚本改由 selfone 仓库托管（`taobao/taobao.js`） |
 
 ## 图标库
 
