@@ -1,0 +1,28 @@
+#!name = 得物去广告（selfone 移植版）
+#!desc = 移除「我的」页创作中心/工具箱/卖家入口/省钱神券/钱包（钱包/出售/省钱神券可用开关保留）、「探索」页鉴别服务/玩一玩/买卖闲置/得物月付、「得物」页顶部玉龙出场tab/灵感tab/视频tab、「购买」页顶部11.11tab、搜索词联想、猜你想搜、热搜榜、评价页顶部去晒单、搜索页顶部视频tab、订单页热销/回购提示气泡及为你推荐
+#!author = selfone (基于 杏九/xingjiu29 的 Poizon 脚本与规则)
+#!homepage = https://github.com/applelai551/selfone/tree/main/loon
+#!icon = https://raw.githubusercontent.com/applelai551/selfone/main/icons/dewu.jpg
+#!tag = 得物,去广告
+#!system = iOS
+#!date = 2026-12-31
+#!version = 1.0.0
+
+[Argument]
+keepWallet = switch,true,tag=保留「钱包」入口,desc=打开时保留「我的」页钱包模块；关闭则按原版移除
+keepSell = switch,true,tag=保留「出售」入口,desc=打开时保留「我的」页出售（卖家）模块；关闭则按原版移除
+keepCoupon = switch,true,tag=保留「省钱神券」入口,desc=打开时保留「我的」页省钱神券模块；关闭则按原版移除
+
+[Rewrite]
+^https?:\/\/app\.dewu\.com\/api\/v1\/app\/advertisement\/ - reject-dict
+^https?:\/\/app\.dewu\.com\/hacking-newbie\/v1\/common\/home\/new-activate\/adv\/layer - reject-dict
+^https?:\/\/app\.dewu\.com\/api\/v1\/app\/userConfig-biz\/popUpWindowApi\/queryPopUpWindows - reject-dict
+^https?:\/\/app\.dewu\.com\/hacking-growth-app\/v1\/common\/pop\/all-config - reject-dict
+^https?:\/\/app\.dewu\.com\/hacking-activity\/v1\/landing-page\/adv-bar - reject-dict
+^https?:\/\/app\.dewu\.com\/sns-act\/v1\/h5\/slidebar\/home - reject-dict
+
+[Script]
+http-response ^https?:\/\/app\.dewu\.com\/(identify-discovery\/v1\/discovery\/index|api\/v1\/app\/index\/ice\/purchase-tab\/list|sns-rec\/v1\/(search\/word-skip\/new-list|search\/content-tabs|search\/hotword-list|du-tab)|api\/v1\/app\/biz-aggregate\/(me\/user-index|order\/buyerOrderList\/agg)|api\/v1\/app\/search\/lexicon\/(v3\/background_words|v1\/)|sns-dp\/v1\/order\/info-agg) script-path=https://raw.githubusercontent.com/applelai551/selfone/main/poizon/poizon.js?v=1.0.0, requires-body=true, timeout=30, argument=[{keepWallet},{keepSell},{keepCoupon}], tag=得物净化
+
+[MITM]
+hostname = app.dewu.com

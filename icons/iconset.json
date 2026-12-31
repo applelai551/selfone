@@ -1,6 +1,6 @@
 {
   "name": "selfone 插件图标库",
-  "description": "selfone 仓库维护的 Loon 插件图标库：猫眼 / 中国移动 / 天气，可直接导入 Loon 使用",
+  "description": "selfone 仓库维护的 Loon 插件图标库：猫眼 / 中国移动 / 天气 / 得物，可直接导入 Loon 使用",
   "icons": [
     {
       "name": "猫眼",
@@ -13,6 +13,10 @@
     {
       "name": "天气",
       "url": "https://raw.githubusercontent.com/applelai551/selfone/main/icons/weatherkit.png"
+    },
+    {
+      "name": "得物",
+      "url": "https://raw.githubusercontent.com/applelai551/selfone/main/icons/dewu.jpg"
     }
   ]
 }
