@@ -50,5 +50,5 @@
 
 ## 源仓库鸣谢
 
-- 天气：感谢 [NSRingo/WeatherKit](https://github.com/NSRingo/WeatherKit) 及 [VirgilClyne](https://github.com/VirgilClyne)、WordlessEcho、001、hhh2210 等上游作者与贡献者
+- 天气：感谢 [NSRingo/WeatherKit](https://github.com/NSRingo/WeatherKit) 及 [VirgilClyne](https://github.com/VirgilClyne)、[WordlessEcho](https://github.com/WordlessEcho)、[001ProMax](https://github.com/001ProMax)、[hhh2210](https://github.com/hhh2210) 等上游作者与贡献者
 - 中国移动：感谢 [Tag36/Surge](https://github.com/Tag36/Surge)、[ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx)、[ccyykk666](https://github.com/ccyykk666) 的原版模块与脚本
