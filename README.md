@@ -1,6 +1,6 @@
 # selfone
 
-个人维护的 Loon 插件：天气（iRingo WeatherKit selfone 分支）、中国移动净化/签到模块与猫眼去广告补充增强。以下均为 `raw.githubusercontent.com` 直链，可直接给 Loon 引用。
+个人维护的 Loon 插件：天气（iRingo WeatherKit selfone 分支）、中国移动净化/签到模块与猫眼去广告（合并版）。以下均为 `raw.githubusercontent.com` 直链，可直接给 Loon 引用。
 
 ## 插件与修复说明
 
@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | 🌤 iRingo WeatherKit (selfone) | `4.0.0-beta4-selfone.19` | [iRingo.WeatherKit.selfone.lpx](https://raw.githubusercontent.com/applelai551/selfone/main/loon/iRingo.WeatherKit.selfone.lpx) | ① iOS 27.3 下 v3 接口全产品按 WK3 编解码替换，并放宽 Apple 追加字段报错，避免原版整包保留导致替换不生效；② WK3 字段归一化（`conditionCode`、`windDirection`、降水量/降雪量、metadata 时间、经纬度）避免解码失败；③ 空气质量经纬度与归属链接对齐主请求坐标；④ 数据源图标跟随替换后的数据源并去重；⑤ 下一小时降水：分钟限制 60 分钟、持续降水写入窗口结束时间与真实强度走向、弱降雪 `POSSIBLE_FLURRIES` 不再被过滤（修复降雪不显示降水图）；⑥ 改写响应后清理陈旧缓存验证头；⑦ 通知修复：兼容 gzip v3 JSON、无降水数据时合成空 `forecastNextHour` 保留通知能力位（已回退复用 hk 通道注入 cn 的方案） |
 | 中国移动 · 净化与签到 | `1.3.4+loon.2` | [cmcc.lpx](https://raw.githubusercontent.com/applelai551/selfone/main/loon/cmcc.lpx) | ① 由原版 Surge 模块移植为 Loon 版（规则、脚本、参数与 App 内设置页对齐）；② 规避可莉/墨鱼等第三方插件对 `startInit` 的 request reject（改写为显式 `:443`），并清空 `startInit` 顶层广告字段；③ 保留去广告净化、首页/底部入口开关、App 内「净化设置」 |
-| 🎬 猫眼去广告 · 补充增强 (selfone) | `1.0.0` | [maoyan-extra.lpx](https://raw.githubusercontent.com/applelai551/selfone/main/loon/maoyan-extra.lpx) | 针对猫眼 9.85.0 补充上游 xingjiu29/Maoyan 未覆盖项：① 首页额外移除「必看演出/密室玩乐」「景点门票」楼层与顶部金刚位「省钱月卡/爆款周边」入口，清空待映列表 `recommendAds` 推广位；② 演出页清空 `goldenAds` 金刚位广告、「天天神券」楼层、「早鸟/特惠」促销楼层；③ 移除 Ocean 广告索引中的 `movie` 配置（阻断开屏/信息流广告配置下发） |
+| 🎬 猫眼去广告（selfone 合并版） | `2.0.0` | [maoyan.lpx](https://raw.githubusercontent.com/applelai551/selfone/main/loon/maoyan.lpx) | 合并上游 xingjiu29/Maoyan 与 selfone 补充净化，单个插件自维护：① 保留上游全部规则/重写/脚本（首页/演出页/搜索页/我的页/电影详情页净化、Tunnel 降级、Shark 配置降级、广告配置净化）；② 首页默认隐藏「必看演出/密室玩乐」「景点门票」「爆款周边」「透屏广告」楼层，金刚位过滤「省钱月卡/爆款周边」，清空待映列表 `recommendAds` 推广位与预约卡/播报站；③ 演出页清空 `goldenAds` 金刚位广告、「天天神券」楼层、「早鸟/特惠」促销楼层；④ 移除 Ocean 广告索引中的 `movie` 配置；⑤ 针对猫眼 9.85.0 验证通过 |
 
 ## 仓库结构
 
@@ -17,9 +17,10 @@
 | `weather/` | 天气插件源码、测试、构建产物 |
 | `loon/` | Loon 插件产物（`.lpx`） |
 | `cmcc/` | 中国移动模块脚本与 Surge 原版模块 |
-| `maoyan/` | 猫眼补充去广告脚本源码 |
+| `maoyan/` | 猫眼去广告合并版脚本源码（上游 Maoyan.js + selfone 补充分支） |
 
 ## 源仓库鸣谢
 
 - 天气：感谢 [NSRingo/WeatherKit](https://github.com/NSRingo/WeatherKit) 及 [VirgilClyne](https://github.com/VirgilClyne)、[WordlessEcho](https://github.com/WordlessEcho)、[001ProMax](https://github.com/001ProMax)、[hhh2210](https://github.com/hhh2210) 等上游作者与贡献者
 - 中国移动：感谢 [Tag36/Surge](https://github.com/Tag36/Surge)、[ZenmoFeiShi/Qx](https://github.com/ZenmoFeiShi/Qx)、[ccyykk666](https://github.com/ccyykk666) 的原版模块与脚本
+- 猫眼：感谢 [xingjiu29/Maoyan](https://github.com/xingjiu29/Maoyan)（杏九）的上游脚本与规则，合并版在其基础上补充 selfone 净化逻辑
