@@ -1,0 +1,26 @@
+#!name = 猫眼去广告 · 补充增强
+#!desc = 针对猫眼 9.85.0 补充上游「猫眼去广告」未覆盖的接口/字段：首页额外楼层与待映推广位、演出页金刚位/天天神券/早鸟特惠、Ocean 广告索引
+#!author = selfone
+#!homepage = https://github.com/applelai551/selfone/tree/main/loon
+#!tag = 猫眼,去广告
+#!system = iOS
+#!date = 2026-12-31
+#!version = 1.0.0
+
+[Argument]
+homeExtraFloors = switch,true,tag=隐藏首页必看演出/景点门票楼层,desc=移除首页 channel/type 的「必看演出(floor 10)」「景点门票(floor 9)」楼层（上游默认保留）
+homeTopPromo = switch,true,tag=隐藏首页金刚位营销入口,desc=移除首页顶部金刚位中的「爆款周边」「省钱月卡」入口
+homeWishPromo = switch,true,tag=隐藏首页待映列表推广位,desc=清空待映推荐接口的 recommendAds 推广位
+homeReservationAd = switch,true,tag=隐藏首页预约卡/播报站,desc=清空 reservation/list 的 discountAd 与 showBroadcastStation
+showGoldenAds = switch,true,tag=隐藏演出页金刚位广告,desc=清空 myshow/ajax/ad/detail 的 goldenAds
+showCouponFloor = switch,true,tag=隐藏演出页天天神券,desc=隐藏 dailyCouponGroup/floor 的「天天神券」楼层（保留演出日历）
+showCalendarPromo = switch,true,tag=隐藏演出页早鸟/特惠,desc=隐藏 calendarFloor 的「早鸟」「特惠」促销楼层
+oceanMovieConfig = switch,true,tag=移除 Ocean 广告索引中的猫眼配置,desc=从 s3plus.meituan.net/ocean-blk-index 索引中删除 movie 项，阻断 Ocean 广告配置下发
+
+[Script]
+http-response ^https?:\/\/api\.maoyan\.com\/(sns\/common\/feed\/channel\/type|operation\/v[23]\/queryAd|mmdb\/movie\/v1\/list\/wish\/order\/coming|operation\/reservation\/list)\.json requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/applelai551/selfone/main/maoyan/maoyan-extra.js, tag=猫眼补充·首页净化, argument=[{homeExtraFloors},{homeTopPromo},{homeWishPromo},{homeReservationAd}]
+http-response ^https?:\/\/yanchu\.maoyan\.com\/(myshow\/ajax\/ad\/detail|my\/ianvs\/dailyCouponGroup\/floor|my\/ianvs\/calendarFloor\/(earlyBird|specialOffer)) requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/applelai551/selfone/main/maoyan/maoyan-extra.js, tag=猫眼补充·演出页净化, argument=[{showGoldenAds},{showCouponFloor},{showCalendarPromo}]
+http-response ^https?:\/\/s3plus\.meituan\.net\/ocean-blk-index\/index\/blk_conf_71\.json requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/applelai551/selfone/main/maoyan/maoyan-extra.js, tag=猫眼补充·Ocean广告索引, argument=[{oceanMovieConfig}]
+
+[MITM]
+hostname = api.maoyan.com, yanchu.maoyan.com, s3plus.meituan.net
