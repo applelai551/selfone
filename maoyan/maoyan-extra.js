@@ -95,9 +95,11 @@
   var cfg = parseArgs(url);
   var data = json.data;
 
-  // 1. 首页楼层：补充移除「必看演出/密室玩乐」(floor 10) 与「景点门票」(floor 9)
+  // 1. 首页楼层：本插件接管该 URL（Loon 同 URL 只跑首个命中的脚本），
+  //    需同时完成上游的「透屏广告(floor 8)」「爆款周边(floor 13)」清理，
+  //    并补充移除「必看演出/密室玩乐(floor 10)」「景点门票(floor 9)」
   if (/\/sns\/common\/feed\/channel\/type\.json/.test(url)) {
-    if (cfg.homeExtraFloors && Array.isArray(data)) {
+    if (Array.isArray(data)) {
       data.forEach(function (ch) {
         if (!ch || typeof ch !== "object") return;
         ch.advertisementId = 0;
@@ -105,8 +107,12 @@
           ch.floors = ch.floors.filter(function (f) {
             if (!f || typeof f !== "object") return false;
             var name = String(f.floorName || "");
-            if (f.floorId === 10 || name.indexOf("必看演出") >= 0) return false;
-            if (f.floorId === 9 || name.indexOf("景点门票") >= 0) return false;
+            if (f.floorId === 8 || name.indexOf("广告") >= 0) return false;
+            if (f.floorId === 13 || name.indexOf("爆款周边") >= 0) return false;
+            if (cfg.homeExtraFloors) {
+              if (f.floorId === 10 || name.indexOf("必看演出") >= 0) return false;
+              if (f.floorId === 9 || name.indexOf("景点门票") >= 0) return false;
+            }
             return true;
           });
         }
@@ -115,22 +121,28 @@
     done(json); return;
   }
 
-  // 2. 首页顶部金刚位：过滤「省钱月卡」「爆款周边」营销入口，保留分类入口
+  // 2. 首页顶部金刚位：同步上游清空 oldTop/oldBottom/newBottom，
+  //    并过滤 newTop 中的「省钱月卡」「爆款周边」营销入口（保留分类入口）
   if (/\/operation\/v[23]\/queryAd\.json/.test(url)) {
-    if (cfg.homeTopPromo && data && typeof data === "object" && !Array.isArray(data)) {
-      var top = data.newTop;
-      if (top && Array.isArray(top.ads)) {
-        top.ads = top.ads.filter(function (ad) {
-          if (!ad || typeof ad !== "object") return false;
-          var title = "";
-          if (Array.isArray(ad.materialItems)) {
-            ad.materialItems.forEach(function (it) {
-              if (!it || typeof it !== "object") return;
-              if (it.code === "mainTitle" || it.code === "title") title += String(it.value != null ? it.value : (it.text != null ? it.text : ""));
-            });
-          }
-          return !/省钱月卡|爆款周边/.test(title);
-        });
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      if ("oldTop" in data) data.oldTop = null;
+      if ("oldBottom" in data) data.oldBottom = null;
+      if ("newBottom" in data) data.newBottom = null;
+      if (cfg.homeTopPromo) {
+        var top = data.newTop;
+        if (top && Array.isArray(top.ads)) {
+          top.ads = top.ads.filter(function (ad) {
+            if (!ad || typeof ad !== "object") return false;
+            var title = "";
+            if (Array.isArray(ad.materialItems)) {
+              ad.materialItems.forEach(function (it) {
+                if (!it || typeof it !== "object") return;
+                if (it.code === "mainTitle" || it.code === "title") title += String(it.value != null ? it.value : (it.text != null ? it.text : ""));
+              });
+            }
+            return !/省钱月卡|爆款周边/.test(title);
+          });
+        }
       }
     }
     done(json); return;
