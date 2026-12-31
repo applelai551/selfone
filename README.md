@@ -1,6 +1,6 @@
 # selfone
 
-个人维护的 Loon 插件：天气（iRingo WeatherKit selfone 分支）、中国移动净化/签到模块、猫眼去广告（合并版）与得物去广告（移植版）。以下均为 `raw.githubusercontent.com` 直链，可直接给 Loon 引用。
+个人维护的 Loon 插件：天气（iRingo WeatherKit selfone 分支）、中国移动净化/签到模块、猫眼去广告（合并版）与得物去广告（移植版）。
 
 ## 插件与修复说明
 
