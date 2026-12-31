@@ -2,10 +2,11 @@
 #!desc = 中国移动 App 去广告净化 + 每日多账号自动签到，内置「我的 → 我的服务 → 净化设置」开关与账号管理界面（由 Tag36/Surge cmcc.sgmodule 转换的 Loon 版）
 #!author = Tag36, ZenMoFiShi, ccyykk666
 #!homepage = https://github.com/applelai551/selfone/tree/main/loon
+#!icon = https://raw.githubusercontent.com/applelai551/selfone/main/icons/cmcc.png
 #!tag = 中国移动,去广告,签到
 #!system = iOS
 #!date = 2026-12-29
-#!version = 1.3.4+loon.2
+#!version = 1.3.4+loon.3
 
 [Argument]
 capture = switch,true,tag=签到 CK 抓包开关,desc=抓完所有账号后可关闭

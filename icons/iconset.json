@@ -1,0 +1,18 @@
+{
+  "name": "selfone 插件图标库",
+  "description": "selfone 仓库维护的 Loon 插件图标库：猫眼 / 中国移动 / 天气，可直接导入 Loon 使用",
+  "icons": [
+    {
+      "name": "猫眼",
+      "url": "https://raw.githubusercontent.com/applelai551/selfone/main/icons/maoyan.png"
+    },
+    {
+      "name": "中国移动",
+      "url": "https://raw.githubusercontent.com/applelai551/selfone/main/icons/cmcc.png"
+    },
+    {
+      "name": "天气",
+      "url": "https://raw.githubusercontent.com/applelai551/selfone/main/icons/weatherkit.png"
+    }
+  ]
+}

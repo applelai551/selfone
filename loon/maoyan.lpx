@@ -2,10 +2,11 @@
 #!desc = 精简首页/演出页/搜索页/我的页/电影详情页广告，合并上游 xingjiu29/Maoyan 与 selfone 补充净化，支持 App 内参数开关
 #!author = selfone (基于 杏九/xingjiu29 的 Maoyan 脚本与规则)
 #!homepage = https://github.com/applelai551/selfone/tree/main/loon
+#!icon = https://raw.githubusercontent.com/applelai551/selfone/main/icons/maoyan.png
 #!tag = 猫眼,去广告
 #!system = iOS
 #!date = 2026-12-31
-#!version = 2.0.0
+#!version = 2.0.1
 
 [Argument]
 homeBroadcast = switch,true,tag=隐藏首页抢票播报站,desc=隐藏首页顶部金刚位下方的「抢票播报站」卡片
